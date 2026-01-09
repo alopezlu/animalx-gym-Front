@@ -6,7 +6,7 @@ import MessageIcon from './icons/MessageIcon';
 import Logo from './icons/Logo';
 import SettingsIcon from './icons/SettingsIcon';
 
-type View = 'dashboard' | 'members' | 'communications' | 'settings';
+type View = 'dashboard' | 'members' | 'consult-members' | 'clear-members' | 'communications' | 'settings';
 
 interface SidebarProps {
   currentView: View;
@@ -19,6 +19,8 @@ const Sidebar: React.FC<SidebarProps> = ({ currentView, setView }) => {
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: <DashboardIcon /> },
     { id: 'members', label: 'Gestionar Miembros', icon: <UsersIcon /> },
+    { id: 'consult-members', label: 'Consultar Miembros', icon: <UsersIcon /> },
+    { id: 'clear-members', label: 'Eliminar Miembros', icon: <SettingsIcon /> },
     { id: 'communications', label: 'Comunicaciones', icon: <MessageIcon /> },
     { id: 'settings', label: 'Configuración', icon: <SettingsIcon /> },
   ];

@@ -4,12 +4,13 @@ import { GymMember } from './types';
 import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
 import MemberManagement from './components/MemberManagement';
+import ConsultarMiembros from './components/ConsultarMiembros';
 import Communications from './components/Communications';
 import Settings from './components/Settings';
 import { fetchMembers } from './services/apiService';
 import SpinnerIcon from './components/icons/SpinnerIcon';
 
-type View = 'dashboard' | 'members' | 'communications' | 'settings';
+type View = 'dashboard' | 'members' | 'consult-members' | 'clear-members' | 'communications' | 'settings';
 
 const App: React.FC = () => {
   const [members, setMembers] = useState<GymMember[]>([]);
@@ -72,6 +73,11 @@ const App: React.FC = () => {
         return <Dashboard members={members} birthdayMessageTemplate={birthdayMessageTemplate} />;
       case 'members':
         return <MemberManagement members={members} onDataLoaded={handleDataLoaded} />;
+      case 'consult-members':
+        return <ConsultarMiembros />;
+      case 'clear-members':
+        const ClearMembers = require('./components/ClearMembers').default;
+        return <ClearMembers />;
       case 'communications':
         return <Communications members={members} birthdayMessageTemplate={birthdayMessageTemplate} />;
       case 'settings':
