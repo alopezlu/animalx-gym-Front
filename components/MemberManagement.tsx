@@ -2,13 +2,6 @@
 import React, { useState, ChangeEvent, useMemo } from 'react';
 import { GymMember, PaymentStatus } from '../types';
 import SpinnerIcon from './icons/SpinnerIcon';
-import { syncMembersWithBackend } from '../services/apiService';
-
-declare global {
-  interface Window {
-    XLSX: any;
-  }
-}
 
 interface MemberManagementProps {
   members: GymMember[];
@@ -16,89 +9,47 @@ interface MemberManagementProps {
 }
 
 const FileUpload: React.FC<{ onDataLoaded: () => Promise<void> }> = ({ onDataLoaded }) => {
-    const [status, setStatus] = useState<{msg: string, progress: number, error?: string} | null>(null);
+    const [status, setStatus] = useState<{ msg: string; error?: string } | null>(null);
+    const [isUploading, setIsUploading] = useState(false);
 
-    const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
         if (!file) return;
 
-        setStatus({ msg: "Leyendo archivo Excel...", progress: 10 });
+        setIsUploading(true);
+        setStatus({ msg: 'Subiendo archivo Excel...' });
 
-        const reader = new FileReader();
-        reader.onload = async (e) => {
-            try {
-                const data = new Uint8Array(e.target?.result as ArrayBuffer);
-                const workbook = window.XLSX.read(data, { type: 'array', cellDates: true });
-                const sheetName = workbook.SheetNames[0];
-                const worksheet = workbook.Sheets[sheetName];
-                const json = window.XLSX.utils.sheet_to_json(worksheet, { defval: "" });
-                
-                if (!json || json.length === 0) {
-                    setStatus({ msg: "Error", progress: 0, error: "El archivo Excel parece estar vacío o no tiene el formato correcto." });
-                    return;
-                }
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
 
-                setStatus({ msg: "Validando datos...", progress: 30 });
+            const response = await fetch('http://localhost:8080/members/upload', {
+                method: 'POST',
+                body: formData,
+            });
 
-                const formattedMembers: Omit<GymMember, 'Id'>[] = json.map((row: any) => {
-                    const getVal = (keys: string[]) => {
-                        const foundKey = Object.keys(row).find(k => keys.includes(k.toLowerCase().trim()));
-                        return foundKey ? row[foundKey] : null;
-                    };
-
-                    return {
-                        Nombre: String(getVal(['nombre', 'nombres', 'cliente', 'usuario']) || 'Sin Nombre'),
-                        Correo: String(getVal(['correo', 'email', 'e-mail']) || ''),
-                        DNI: String(getVal(['dni', 'cedula', 'documento']) || ''),
-                        'Fecha de nacimiento': String(getVal(['fecha de nacimiento', 'nacimiento', 'cumpleaños']) || ''),
-                        Cuota: String(getVal(['cuota', 'plan', 'membresia']) || 'Plan Base'),
-                        'Estado de cuota': (getVal(['estado de cuota', 'estado', 'pago']) || PaymentStatus.Pending) as any,
-                        'Dia a pagar la cuota': parseInt(getVal(['dia a pagar la cuota', 'dia pago', 'dia']) || '1'),
-                        Teléfono: String(getVal(['teléfono', 'telefono', 'celular', 'whatsapp', 'telefono']) || ''),
-                        Género: String(getVal(['género', 'genero', 'sexo']) || 'No especificado'),
-                        Edad: parseInt(getVal(['edad']) || 0),
-                        'Tipo de pago': String(getVal(['tipo de pago', 'metodo']) || 'Efectivo')
-                    };
-                });
-
-                setStatus({ msg: "Guardando en almacenamiento local...", progress: 60 });
-                const result = await syncMembersWithBackend(formattedMembers);
-                
-                if (!result.success) {
-                    setStatus({ 
-                        msg: "Error al guardar", 
-                        progress: 60, 
-                        error: result.error || "Ocurrió un error desconocido al guardar los datos."
-                    });
-                    return;
-                }
-                
-                setStatus({ msg: "Actualizando lista de miembros...", progress: 90 });
-                await onDataLoaded();
-                setStatus({ msg: "¡Sincronización completa!", progress: 100 });
-                setTimeout(() => setStatus(null), 3000);
-
-            } catch (error: any) {
-                console.error("Error al procesar Excel:", error);
-                const errorMessage = error.message || "Ocurrió un error al procesar el archivo.";
-                setStatus({ msg: "Error de procesamiento", progress: 0, error: errorMessage });
-            } finally {
-                event.target.value = '';
+            if (!response.ok) {
+                const message = await response.text();
+                throw new Error(message || 'No se pudo cargar el archivo en el backend.');
             }
-        };
 
-        reader.onerror = () => {
-            setStatus({ msg: "Error", progress: 0, error: "No se pudo leer el archivo físico." });
-        };
-
-        reader.readAsArrayBuffer(file);
+            setStatus({ msg: 'Archivo cargado correctamente. Actualizando miembros...' });
+            await onDataLoaded();
+            setStatus({ msg: '¡Carga completada con éxito!' });
+        } catch (error: any) {
+            console.error('Error al subir el archivo:', error);
+            setStatus({ msg: 'Error al subir el archivo', error: error.message || 'Ocurrió un error.' });
+        } finally {
+            setIsUploading(false);
+            event.target.value = '';
+        }
     };
 
     return (
         <div className="bg-gray-900 p-6 rounded-xl mb-6 border border-gray-800 shadow-xl">
             <h3 className="text-xl font-bold text-white mb-2 flex items-center">
                 Carga Masiva - AnimalX Marinilla
-                {status && !status.error && <SpinnerIcon className="ml-3 w-5 h-5 text-red-500 animate-spin" />}
+                {isUploading && <SpinnerIcon className="ml-3 w-5 h-5 text-red-500 animate-spin" />}
             </h3>
             
             {status ? (
@@ -107,14 +58,8 @@ const FileUpload: React.FC<{ onDataLoaded: () => Promise<void> }> = ({ onDataLoa
                         <span className={`text-sm font-medium ${status.error ? 'text-red-500' : 'text-gray-400'}`}>
                             {status.msg}
                         </span>
-                        {!status.error && <span className="text-sm font-medium text-red-500">{status.progress}%</span>}
                     </div>
-                    
-                    {!status.error ? (
-                        <div className="w-full bg-gray-800 rounded-full h-2.5">
-                            <div className="bg-red-600 h-2.5 rounded-full transition-all duration-300" style={{ width: `${status.progress}%` }}></div>
-                        </div>
-                    ) : (
+                    {status.error && (
                         <div className="mt-2 p-4 bg-red-900/20 border border-red-900/50 rounded-lg">
                             <p className="text-red-500 text-sm font-bold flex items-center">
                                 <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
@@ -132,7 +77,7 @@ const FileUpload: React.FC<{ onDataLoaded: () => Promise<void> }> = ({ onDataLoa
                 </div>
             ) : (
                 <>
-                    <p className="text-gray-400 mb-6 text-sm">Los datos se guardarán permanentemente en la base de datos local de tu navegador. Si un miembro ya existe (por DNI), será actualizado.</p>
+                    <p className="text-gray-400 mb-6 text-sm">Los datos se guardarán en la base de datos del backend. Si un miembro ya existe, será actualizado.</p>
                     <label className="relative flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-gray-700 rounded-lg cursor-pointer bg-gray-800/50 hover:bg-gray-800 hover:border-red-500 transition-all">
                         <div className="flex flex-col items-center justify-center pt-5 pb-6">
                             <svg className="w-8 h-8 mb-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>

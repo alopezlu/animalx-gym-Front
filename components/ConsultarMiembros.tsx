@@ -19,8 +19,12 @@ const ConsultarMiembros: React.FC = () => {
     const [members, setMembers] = useState<Member[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
+    const [actionMessage, setActionMessage] = useState<string | null>(null);
+    const [deleting, setDeleting] = useState<boolean>(false);
+    const [deleteResult, setDeleteResult] = useState<string | null>(null);
 
-    useEffect(() => {
+    const fetchMembers = () => {
+        setLoading(true);
         fetch('http://localhost:8080/members')
             .then((res) => {
                 if (!res.ok) throw new Error('Error en la consulta al backend');
@@ -29,14 +33,49 @@ const ConsultarMiembros: React.FC = () => {
             .then(setMembers)
             .catch((e) => setError(e.message))
             .finally(() => setLoading(false));
+    };
+
+    useEffect(() => {
+        fetchMembers();
     }, []);
+
+    const handleDeleteMembers = async () => {
+        setDeleting(true);
+        setDeleteResult(null);
+        setActionMessage(null);
+        setError(null);
+        try {
+            const res = await fetch('http://localhost:8080/members/clear', { method: 'DELETE' });
+            if (res.status === 204) {
+                setDeleteResult('¡Miembros eliminados correctamente!');
+                setMembers([]); // Limpia la tabla en UI
+            } else {
+                const msg = await res.text();
+                throw new Error(msg || 'No se pudo eliminar la carga de miembros.');
+            }
+        } catch (e: any) {
+            setDeleteResult('Ocurrió un error al eliminar: ' + e.message);
+        } finally {
+            setDeleting(false);
+        }
+    };
 
     if (loading) return <div className="text-center py-20 text-gray-300">Cargando miembros...</div>;
     if (error) return <div className="text-center py-20 text-red-500">Error: {error}</div>;
 
     return (
         <div className="pt-16 lg:pt-0">
-            <h2 className="text-3xl font-bold text-white mb-6">Consultar Miembros</h2>
+            <div className="flex items-center justify-between mb-6">
+                <h2 className="text-3xl font-bold text-white">Consultar Miembros</h2>
+                <button
+                    onClick={handleDeleteMembers}
+                    disabled={deleting}
+                    className="px-5 py-2 ml-2 rounded-lg bg-red-700 hover:bg-red-800 text-white font-bold disabled:bg-gray-700"
+                >
+                    {deleting ? 'Eliminando...' : 'Eliminar todos los miembros'}
+                </button>
+            </div>
+            {deleteResult && <div className={`mb-4 font-bold ${deleteResult.startsWith('¡') ? 'text-green-400' : 'text-red-400'}`}>{deleteResult}</div>}
             <div className="overflow-x-auto bg-gray-900 rounded-xl border border-gray-800 shadow-xl">
                 <table className="w-full text-left text-sm">
                     <thead className="bg-black text-gray-400 uppercase text-xs">
@@ -54,7 +93,11 @@ const ConsultarMiembros: React.FC = () => {
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-800">
-                        {members.map((m) => (
+                        {members.length === 0 ? (
+                            <tr>
+                                <td colSpan={10} className="px-6 py-8 text-center text-gray-500 italic">No hay miembros para mostrar.</td>
+                            </tr>
+                        ) : members.map((m) => (
                             <tr key={m.id}>
                                 <td className="px-6 py-2 text-white font-medium">{m.nombre}</td>
                                 <td className="px-6 py-2 text-gray-300">{m.correo}</td>
@@ -76,4 +119,3 @@ const ConsultarMiembros: React.FC = () => {
 };
 
 export default ConsultarMiembros;
-

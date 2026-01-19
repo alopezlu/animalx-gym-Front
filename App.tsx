@@ -75,9 +75,6 @@ const App: React.FC = () => {
         return <MemberManagement members={members} onDataLoaded={handleDataLoaded} />;
       case 'consult-members':
         return <ConsultarMiembros />;
-      case 'clear-members':
-        const ClearMembers = require('./components/ClearMembers').default;
-        return <ClearMembers />;
       case 'communications':
         return <Communications members={members} birthdayMessageTemplate={birthdayMessageTemplate} />;
       case 'settings':

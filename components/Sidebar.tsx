@@ -6,7 +6,7 @@ import MessageIcon from './icons/MessageIcon';
 import Logo from './icons/Logo';
 import SettingsIcon from './icons/SettingsIcon';
 
-type View = 'dashboard' | 'members' | 'consult-members' | 'clear-members' | 'communications' | 'settings';
+type View = 'dashboard' | 'members' | 'consult-members' | 'communications' | 'settings';
 
 interface SidebarProps {
   currentView: View;
